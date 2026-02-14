@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+
+{% block title %}Agents - Horns Agent Framework{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+    <!-- Header -->
+    <div>
+        <h1 class="text-4xl font-bold">Agent Catalog</h1>
+        <p class="text-base-content/70 mt-2">Browse available testing and DevOps automation agents</p>
+    </div>
+
+    <!-- Agent Details (populated via Alpine.js) -->
+    <div x-data="agentsData()" x-init="init()">
+        <!-- Loading State -->
+        <div x-show="loading" class="flex justify-center py-12">
+            <span class="loading loading-spinner loading-lg"></span>
+        </div>
+
+        <!-- Agent Cards Grid -->
+        <div x-show="!loading" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <template x-for="agent in agents" :key="agent.name">
+            <div class="card bg-base-200 shadow-xl border border-base-300 hover:shadow-2xl transition-all duration-300">
+                <div class="card-body">
+                    <!-- Agent Header -->
+                    <div class="flex justify-between items-start">
+                        <h2 class="card-title" x-text="agent.display_name"></h2>
+                        <div class="badge" :class="{
+                            'badge-primary': agent.type === 'browser',
+                            'badge-secondary': agent.type === 'http',
+                            'badge-accent': agent.type === 'ai-enhanced'
+                        }" x-text="agent.type"></div>
+                    </div>
+
+                    <!-- Description -->
+                    <p class="text-sm opacity-80" x-text="agent.description"></p>
+
+                    <!-- Status Indicator -->
+                    <div class="flex items-center gap-2 mt-2">
+                        <div class="badge badge-sm" :class="{
+                            'badge-success': agent.status === 'active',
+                            'badge-warning': agent.status === 'beta',
+                            'badge-error': agent.status === 'inactive'
+                        }">
+                            <span class="inline-block w-2 h-2 rounded-full mr-1" :class="{
+                                'bg-success': agent.status === 'active',
+                                'bg-warning': agent.status === 'beta',
+                                'bg-error': agent.status === 'inactive'
+                            }"></span>
+                            <span x-text="agent.status"></span>
+                        </div>
+                        <span class="text-xs opacity-60" x-text="`Last run: ${agent.last_run || 'Never'}`"></span>
+                    </div>
+
+                    <!-- Test Categories -->
+                    <div class="collapse collapse-arrow bg-base-300 mt-4" x-data="{ open: false }">
+                        <input type="checkbox" x-model="open" />
+                        <div class="collapse-title text-sm font-medium">
+                            Test Categories
+                        </div>
+                        <div class="collapse-content">
+                            <ul class="list-disc list-inside text-sm space-y-1">
+                                <template x-for="category in agent.categories" :key="category">
+                                    <li x-text="category"></li>
+                                </template>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- Configuration Options -->
+                    <template x-if="agent.config_options && agent.config_options.length > 0">
+                        <div class="collapse collapse-arrow bg-base-300 mt-2" x-data="{ open: false }">
+                            <input type="checkbox" x-model="open" />
+                            <div class="collapse-title text-sm font-medium">
+                                Configuration Options
+                            </div>
+                            <div class="collapse-content">
+                                <ul class="list-disc list-inside text-sm space-y-1">
+                                    <template x-for="option in agent.config_options" :key="option">
+                                        <li x-text="option"></li>
+                                    </template>
+                                </ul>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- Actions -->
+                    <div class="card-actions justify-end mt-4">
+                        <a :href="`/scan?agents=${agent.name}`" class="btn btn-sm btn-primary">Run Agent</a>
+                    </div>
+                </div>
+            </div>
+        </template>
+        </div>
+    </div>
+</div>
+
+<script>
+function agentsData() {
+    return {
+        agents: [],
+        loading: true,
+
+        async init() {
+            try {
+                const response = await fetch('/api/agents');
+                const data = await response.json();
+
+                // Map API response to full agent data with metadata
+                this.agents = data.agents.map(agent => ({
+                    name: agent.name,
+                    display_name: agent.name.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '),
+                    description: agent.description,
+                    type: agent.type,
+                    tier: agent.tier,
+                    status: 'active',
+                    last_run: 'Never',
+                    categories: this.getCategoriesForAgent(agent.name),
+                    config_options: this.getConfigOptionsForAgent(agent.name)
+                }));
+
+                this.loading = false;
+            } catch (error) {
+                console.error('Failed to load agents:', error);
+                this.loading = false;
+            }
+        },
+
+        getCategoriesForAgent(name) {
+            const categoriesMap = {
+                'security': [
+                    'Security headers (CSP, X-Frame-Options, HSTS)',
+                    'Cookie security flags (Secure, HttpOnly, SameSite)',
+                    'HTTPS enforcement',
+                    'Platform-aware validation'
+                ],
+                'accessibility': [
+                    'WCAG 2.1 Level AA compliance',
+                    'Alt text validation',
+                    'ARIA attributes',
+                    'Form labels',
+                    'Heading hierarchy'
+                ],
+                'performance': [
+                    'Largest Contentful Paint (LCP)',
+                    'First Contentful Paint (FCP)',
+                    'Time to First Byte (TTFB)',
+                    'Cumulative Layout Shift (CLS)',
+                    'Interaction to Next Paint (INP)'
+                ],
+                'api_contract': [
+                    'OpenAPI spec validation',
+                    'Response schema checks',
+                    'Required field validation',
+                    'Type consistency'
+                ],
+                'data_validation': [
+                    'PII detection (SSN, credit cards, emails)',
+                    'Schema validation',
+                    'Data completeness checks',
+                    'Field type consistency'
+                ],
+                'dependency_risk': [
+                    'Exposed package.json/composer.json',
+                    'OSV vulnerability lookup',
+                    'Outdated dependency detection',
+                    'License compliance'
+                ],
+                'privacy_scanner': [
+                    'Cookie consent compliance',
+                    'GDPR validation',
+                    'Third-party tracking detection',
+                    'Privacy policy checks'
+                ],
+                'api_deprecation': [
+                    'Sunset header detection',
+                    'API versioning checks',
+                    'Deprecation warnings',
+                    'Migration guidance'
+                ],
+                'drift_detector': [
+                    'Configuration drift detection',
+                    'Baseline comparison',
+                    'Environment consistency',
+                    'Infrastructure changes'
+                ],
+                'cost_optimizer': [
+                    'Caching headers validation',
+                    'Compression analysis',
+                    'CDN usage detection',
+                    'Asset optimization'
+                ],
+                'visual_regression': [
+                    'Screenshot comparison',
+                    'Pixel diff analysis',
+                    'Layout shift detection',
+                    'Visual changes tracking'
+                ],
+                'compliance_auditor': [
+                    'GDPR compliance checks',
+                    'SOC2 requirements',
+                    'PCI DSS validation',
+                    'security.txt validation'
+                ],
+                'incident_responder': [
+                    'Health endpoint monitoring',
+                    'SLA validation',
+                    'Uptime checks',
+                    'Error rate analysis'
+                ],
+                'chaos_engineer': [
+                    'Resilience testing',
+                    'Error handling validation',
+                    'Timeout behavior',
+                    'Fallback mechanisms'
+                ],
+                'ai_validator': [
+                    'AI feature validation',
+                    'Prompt injection testing',
+                    'Model response analysis',
+                    'AI safety checks'
+                ]
+            };
+            return categoriesMap[name] || ['General testing'];
+        },
+
+        getConfigOptionsForAgent(name) {
+            const configMap = {
+                'security': ['Custom header checks', 'Security baseline selection'],
+                'accessibility': ['WCAG level selection', 'Exclude specific rules'],
+                'performance': ['Custom thresholds', 'Network throttling'],
+                'api_contract': ['Custom spec URL', 'Strict mode'],
+                'data_validation': ['Custom PII patterns', 'Schema definitions'],
+                'dependency_risk': ['Vulnerability severity threshold'],
+                'privacy_scanner': ['Cookie policy strictness'],
+                'api_deprecation': ['Grace period configuration'],
+                'drift_detector': ['Baseline snapshot path'],
+                'cost_optimizer': ['Cost threshold alerts'],
+                'visual_regression': ['Diff threshold', 'Ignore regions'],
+                'compliance_auditor': ['Compliance framework selection'],
+                'incident_responder': ['SLA targets', 'Alert thresholds'],
+                'chaos_engineer': ['Failure injection rules'],
+                'ai_validator': ['Model configuration', 'Safety rules']
+            };
+            return configMap[name] || [];
+        }
+    }
+}
+</script>
+{% endblock %}

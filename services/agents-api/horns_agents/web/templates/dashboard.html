@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Horns Agent Framework{% endblock %}
+
+{% block content %}
+<div class="space-y-8">
+    <!-- Header -->
+    <div>
+        <h1 class="text-4xl font-bold">Dashboard</h1>
+        <p class="text-base-content/70 mt-2">Overview of your testing and DevOps automation</p>
+    </div>
+
+    <!-- Stats Cards (Auto-refresh every 30s) -->
+    <div id="stats-cards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6"
+         hx-get="/api/stats-html"
+         hx-trigger="load, every 30s"
+         hx-swap="innerHTML">
+        <!-- Stats will be loaded here -->
+        <div class="stat bg-base-200 rounded-lg shadow border border-base-300">
+            <div class="stat-title">Total Scans</div>
+            <div class="stat-value">{{ stats.total_scans | default(0) }}</div>
+            <div class="stat-desc">All time</div>
+        </div>
+
+        <div class="stat bg-base-200 rounded-lg shadow border border-base-300">
+            <div class="stat-title">Pass Rate</div>
+            <div class="stat-value text-success">{{ stats.pass_rate | default(0) }}%</div>
+            <div class="stat-desc">Last 30 days</div>
+        </div>
+
+        <div class="stat bg-base-200 rounded-lg shadow border border-base-300">
+            <div class="stat-title">Active Scans</div>
+            <div class="stat-value text-warning">{{ stats.active_scans | default(0) }}</div>
+            <div class="stat-desc">Running now</div>
+        </div>
+
+        <div class="stat bg-base-200 rounded-lg shadow border border-base-300">
+            <div class="stat-title">Agents Available</div>
+            <div class="stat-value text-info">{{ stats.agents_count | default(5) }}</div>
+            <div class="stat-desc">Ready to run</div>
+        </div>
+    </div>
+
+    <!-- Quick Scan Form -->
+    <div class="card bg-base-200 shadow-xl border border-base-300" x-data="quickScan()" x-init="init()">
+        <div class="card-body">
+            <h2 class="card-title">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+                </svg>
+                Quick Scan
+            </h2>
+            <form @submit.prevent="startScan()" class="space-y-4">
+                <div class="form-control">
+                    <label class="label">
+                        <span class="label-text">Target URL</span>
+                    </label>
+                    <input type="url" x-model="targetUrl" placeholder="https://example.com" class="input input-bordered w-full" required />
+                </div>
+
+                <div class="form-control">
+                    <label class="label">
+                        <span class="label-text">Select Agents (<span x-text="selectedAgents.length"></span> selected)</span>
+                    </label>
+                    <div class="grid grid-cols-2 md:grid-cols-3 gap-2">
+                        <template x-for="agent in availableAgents" :key="agent.name">
+                            <label class="label cursor-pointer justify-start gap-2">
+                                <input type="checkbox" x-model="selectedAgents" :value="agent.name" class="checkbox checkbox-primary checkbox-sm" />
+                                <span class="label-text" x-text="agent.label"></span>
+                            </label>
+                        </template>
+                    </div>
+                </div>
+
+                <div class="card-actions justify-end">
+                    <button type="submit" class="btn btn-primary" :disabled="submitting">
+                        <span x-show="!submitting">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                            </svg>
+                            Start Scan
+                        </span>
+                        <span x-show="submitting" class="loading loading-spinner loading-sm"></span>
+                    </button>
+                </div>
+            </form>
+            <div x-show="resultMessage" class="mt-4" x-html="resultMessage"></div>
+        </div>
+    </div>
+
+    <script>
+    function quickScan() {
+        return {
+            targetUrl: '',
+            availableAgents: [],
+            selectedAgents: [],
+            submitting: false,
+            resultMessage: '',
+
+            async init() {
+                // Load available agents
+                try {
+                    const response = await fetch('/api/agents');
+                    const data = await response.json();
+                    this.availableAgents = data.agents.map(agent => ({
+                        name: agent.name,
+                        label: agent.name.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '),
+                        tier: agent.tier
+                    }));
+                    // Default: select Tier 1 agents
+                    this.selectedAgents = this.availableAgents
+                        .filter(a => a.tier === 1)
+                        .map(a => a.name);
+                } catch (error) {
+                    console.error('Failed to load agents:', error);
+                }
+            },
+
+            async startScan() {
+                if (!this.targetUrl || this.selectedAgents.length === 0) {
+                    this.resultMessage = '<div class="alert alert-warning"><span>Please enter a URL and select at least one agent</span></div>';
+                    return;
+                }
+
+                this.submitting = true;
+                this.resultMessage = '';
+
+                try {
+                    const response = await fetch('/api/scan', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            target_url: this.targetUrl,
+                            agents: this.selectedAgents,
+                            format: 'html'
+                        })
+                    });
+
+                    const data = await response.json();
+
+                    if (response.ok) {
+                        // Redirect to scan page with scan ID
+                        window.location.href = `/scan?scanId=${data.scan_id}`;
+                    } else {
+                        this.resultMessage = `<div class="alert alert-error"><span>Error: ${data.detail || 'Failed to start scan'}</span></div>`;
+                    }
+                } catch (error) {
+                    this.resultMessage = `<div class="alert alert-error"><span>Error: ${error.message}</span></div>`;
+                } finally {
+                    this.submitting = false;
+                }
+            }
+        }
+    }
+    </script>
+
+    <!-- Recent Scans -->
+    <div class="card bg-base-200 shadow-xl border border-base-300">
+        <div class="card-body">
+            <h2 class="card-title">Recent Scans</h2>
+            <div id="recent-scans" hx-get="/api/recent-scans" hx-trigger="load" hx-swap="innerHTML">
+                <!-- Loading placeholder -->
+                <div class="flex justify-center py-8">
+                    <span class="loading loading-spinner loading-lg"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Agent Health Grid -->
+    <div class="card bg-base-200 shadow-xl border border-base-300">
+        <div class="card-body">
+            <h2 class="card-title">Agent Health</h2>
+            <div id="agent-health" hx-get="/api/agent-health" hx-trigger="load" hx-swap="innerHTML" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Agent health cards will be loaded here -->
+                <div class="flex justify-center py-8 col-span-full">
+                    <span class="loading loading-spinner loading-lg"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

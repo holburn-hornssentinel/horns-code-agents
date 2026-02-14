@@ -1,0 +1,87 @@
+{
+  "id": "infrastructure-monitoring",
+  "name": "Infrastructure Monitoring System",
+  "description": "Real-time infrastructure monitoring with metric collection, threshold checks, and alerting",
+  "category": "monitoring",
+  "difficulty": "intermediate",
+  "tags": ["monitoring", "infrastructure", "alerts", "metrics"],
+  "securityScore": 82,
+  "isBuiltIn": true,
+  "metadata": {
+    "author": "Horns Sentinel",
+    "version": "1.0.0",
+    "createdAt": "2026-02-10",
+    "estimatedCost": "$0.05-0.15",
+    "requiredProviders": ["claude"]
+  },
+  "nodes": [
+    {
+      "id": "start-1",
+      "type": "custom",
+      "position": { "x": 100, "y": 100 },
+      "data": {
+        "label": "Start",
+        "type": "start"
+      }
+    },
+    {
+      "id": "researcher-1",
+      "type": "custom",
+      "position": { "x": 100, "y": 220 },
+      "data": {
+        "label": "Collect Metrics",
+        "type": "agent",
+        "prompt": "Gather infrastructure metrics including CPU usage, memory consumption, disk I/O, network traffic, and application response times from monitoring endpoints.",
+        "model": "claude-3-5-haiku-20241022"
+      }
+    },
+    {
+      "id": "condition-1",
+      "type": "custom",
+      "position": { "x": 100, "y": 340 },
+      "data": {
+        "label": "Check Thresholds",
+        "type": "condition",
+        "prompt": "if metric exceeds threshold"
+      }
+    },
+    {
+      "id": "executor-1",
+      "type": "custom",
+      "position": { "x": 100, "y": 460 },
+      "data": {
+        "label": "Send Alert",
+        "type": "agent",
+        "prompt": "Trigger alerts via configured channels (Slack, PagerDuty, email). Include metric details, severity level, and recommended actions.",
+        "model": "claude-3-5-haiku-20241022"
+      }
+    },
+    {
+      "id": "coordinator-1",
+      "type": "custom",
+      "position": { "x": 100, "y": 580 },
+      "data": {
+        "label": "Update Dashboard",
+        "type": "agent",
+        "prompt": "Aggregate metrics and update monitoring dashboard. Generate visualizations, trend graphs, and health status indicators for all infrastructure components.",
+        "model": "claude-3-5-sonnet-20241022"
+      }
+    },
+    {
+      "id": "end-1",
+      "type": "custom",
+      "position": { "x": 100, "y": 700 },
+      "data": {
+        "label": "End",
+        "type": "end"
+      }
+    }
+  ],
+  "edges": [
+    { "id": "e1-2", "source": "start-1", "target": "researcher-1" },
+    { "id": "e2-3", "source": "researcher-1", "target": "condition-1" },
+    { "id": "e3-4", "source": "condition-1", "target": "executor-1" },
+    { "id": "e4-5", "source": "executor-1", "target": "coordinator-1" },
+    { "id": "e5-6", "source": "coordinator-1", "target": "end-1" }
+  ]
+}

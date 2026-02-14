@@ -1,0 +1,77 @@
+version: '3.9'
+
+services:
+  # FastAPI Testing Agents Backend
+  agents-api:
+    build:
+      context: ./services/agents-api
+      target: production
+    container_name: horns-agents-api
+    entrypoint: []
+    command: ["python", "-m", "uvicorn", "horns_agents.web.app:app", "--host", "0.0.0.0", "--port", "9476"]
+    env_file:
+      - .env
+    environment:
+      - HORNS_BROWSER_HEADLESS=true
+      - HORNS_API_PORT=9476
+    ports:
+      - "9476:9476"
+    volumes:
+      - agents-reports:/app/reports
+      - agents-baselines:/app/baselines
+    networks:
+      - horns-network
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    security_opt:
+      - seccomp:unconfined
+    shm_size: 2gb
+    healthcheck:
+      test: ["CMD", "python", "-c", "import httpx; r = httpx.get('http://localhost:9476/api/v1/health'); assert r.status_code == 200"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    restart: unless-stopped
+
+  # Next.js Workflow Dashboard Frontend
+  dashboard:
+    build:
+      context: ./services/dashboard
+      target: runner
+    container_name: horns-dashboard
+    env_file:
+      - .env
+    environment:
+      - NODE_ENV=production
+      - HORNS_API_URL=http://agents-api:9476
+      - HORNS_API_KEY=${HORNS_API_KEY}
+      - PORT=4847
+      # Agents API client configuration
+      - NEXT_PUBLIC_AGENTS_API_URL=http://agents-api:9476
+      - AGENTS_API_KEY=${HORNS_API_KEY}
+    ports:
+      - "4847:4847"
+    volumes:
+      - dashboard-data:/app/data
+    networks:
+      - horns-network
+    depends_on:
+      agents-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:4847/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    restart: unless-stopped
+
+volumes:
+  agents-reports:
+  agents-baselines:
+  dashboard-data:
+
+networks:
+  horns-network:
+    driver: bridge

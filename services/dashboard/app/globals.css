@@ -1,0 +1,175 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer components {
+  /* Card styles */
+  .card {
+    @apply bg-slate-800 border border-white/[0.06] rounded-lg;
+  }
+
+  .card-hover {
+    @apply hover:-translate-y-0.5 hover:shadow-lg hover:shadow-blue-500/10 transition-all duration-200;
+  }
+
+  /* Button styles */
+  .btn-md {
+    @apply px-4 py-2 text-sm font-medium rounded-lg transition-all active:scale-[0.98];
+  }
+
+  /* Typography styles */
+  .heading-page {
+    @apply text-2xl font-semibold tracking-tight;
+  }
+
+  .heading-section {
+    @apply text-lg font-medium;
+  }
+
+  .stat-number {
+    @apply text-2xl font-semibold tracking-tight;
+  }
+
+  .stat-label {
+    @apply text-sm text-slate-400;
+  }
+}
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Softer dark background - not pure black */
+    --background: #121212;
+    /* Softer white - better readability */
+    --foreground: #e0e0e0;
+    /* Custom properties for consistent accessibility */
+    --surface: #1e293b;
+    --surface-bright: #334155;
+    --text-primary: #e0e0e0;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+  }
+}
+
+body {
+  color: var(--foreground);
+  background: var(--background);
+  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  /* Improve text rendering for better readability */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  /* Smooth page transitions */
+  .page-transition {
+    animation: fadeIn 0.3s ease-in-out;
+  }
+
+  .animate-fadeIn {
+    animation: fadeIn 0.3s ease-in-out;
+  }
+
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  /* Loading pulse animation */
+  .loading-pulse {
+    animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.5;
+    }
+  }
+
+  /* Smooth hover scale */
+  .hover-scale {
+    transition: transform 0.2s ease-in-out;
+  }
+
+  .hover-scale:hover {
+    transform: scale(1.02);
+  }
+
+  /* Slide in from right */
+  .slide-in-right {
+    animation: slideInRight 0.3s ease-out;
+  }
+
+  @keyframes slideInRight {
+    from {
+      transform: translateX(100%);
+      opacity: 0;
+    }
+    to {
+      transform: translateX(0);
+      opacity: 1;
+    }
+  }
+
+  /* Pulsing border animation for critical security issues */
+  .animate-pulse-border {
+    animation: pulseBorder 2s ease-in-out infinite;
+  }
+
+  @keyframes pulseBorder {
+    0%, 100% {
+      border-color: rgb(239 68 68 / 0.5);
+      box-shadow: 0 0 0 0 rgb(239 68 68 / 0.7);
+    }
+    50% {
+      border-color: rgb(239 68 68 / 0.8);
+      box-shadow: 0 0 15px 2px rgb(239 68 68 / 0.4);
+    }
+  }
+
+  /* Animated edge dash */
+  @keyframes edgeDashFlow {
+    to {
+      stroke-dashoffset: -24;
+    }
+  }
+
+  /* Glowing edge styles for ReactFlow */
+  .react-flow__edge-path {
+    stroke-width: 2;
+    stroke: rgb(96 165 250);
+    filter: drop-shadow(0 0 4px rgb(96 165 250 / 0.6));
+    stroke-dasharray: 8 4;
+    animation: edgeDashFlow 1s linear infinite;
+  }
+
+  .react-flow__edge-path:hover {
+    stroke: rgb(147 197 253);
+    filter: drop-shadow(0 0 8px rgb(147 197 253 / 0.8));
+    stroke-width: 3;
+  }
+
+  .react-flow__edge.selected .react-flow__edge-path {
+    stroke: rgb(59 130 246);
+    filter: drop-shadow(0 0 10px rgb(59 130 246));
+    stroke-width: 3;
+  }
+}

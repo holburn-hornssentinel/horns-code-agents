@@ -1,0 +1,308 @@
+"""FastAPI web dashboard for Horns Agent Framework."""
+
+import asyncio
+import json
+from pathlib import Path
+from typing import List, Optional
+from fastapi import FastAPI, HTTPException, BackgroundTasks
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import HTMLResponse, FileResponse
+from pydantic import BaseModel
+
+from horns_agents.core.config import HornsConfig
+from horns_agents.core.reporter import Reporter
+from horns_agents.agents import AGENT_REGISTRY
+
+
+app = FastAPI(
+    title="Horns Agent Framework",
+    description="Web dashboard for viewing reports and triggering scans",
+    version="0.1.0",
+)
+
+
+# Request models
+class ScanRequest(BaseModel):
+    """Scan request model."""
+
+    target_url: str
+    agents: List[str] = ["security"]
+    format: str = "html"
+
+
+class ScanResponse(BaseModel):
+    """Scan response model."""
+
+    scan_id: str
+    status: str
+    message: str
+
+
+# In-memory scan status (production would use Redis/DB)
+scan_status = {}
+
+
+@app.get("/", response_class=HTMLResponse)
+async def root():
+    """Dashboard home page."""
+    html = """
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <title>🦌 Horns Agent Framework</title>
+        <style>
+            body {
+                font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+                max-width: 1200px;
+                margin: 50px auto;
+                padding: 20px;
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                color: white;
+            }
+            .container {
+                background: white;
+                color: #333;
+                padding: 40px;
+                border-radius: 12px;
+                box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+            }
+            h1 { margin: 0 0 10px 0; }
+            .subtitle { color: #666; margin-bottom: 30px; }
+            .section { margin: 30px 0; }
+            .agents { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 15px; }
+            .agent-card {
+                padding: 15px;
+                border: 2px solid #667eea;
+                border-radius: 8px;
+                background: #f9f9f9;
+            }
+            .agent-card h3 { margin: 0 0 5px 0; color: #667eea; }
+            .form-group { margin: 20px 0; }
+            label { display: block; font-weight: 600; margin-bottom: 5px; }
+            input, select { width: 100%; padding: 10px; border: 2px solid #ddd; border-radius: 6px; font-size: 16px; }
+            button {
+                background: #667eea;
+                color: white;
+                padding: 12px 30px;
+                border: none;
+                border-radius: 6px;
+                font-size: 16px;
+                cursor: pointer;
+                font-weight: 600;
+            }
+            button:hover { background: #5568d3; }
+            .reports { margin-top: 30px; }
+            a { color: #667eea; text-decoration: none; }
+            a:hover { text-decoration: underline; }
+        </style>
+    </head>
+    <body>
+        <div class="container">
+            <h1>🦌 Horns Agent Framework</h1>
+            <p class="subtitle">Comprehensive Testing & DevOps Automation</p>
+
+            <div class="section">
+                <h2>Available Agents</h2>
+                <div class="agents">
+                    <div class="agent-card">
+                        <h3>Security</h3>
+                        <p>Headers, TLS, vulnerabilities</p>
+                    </div>
+                    <div class="agent-card">
+                        <h3>Performance</h3>
+                        <p>Core Web Vitals, load times</p>
+                    </div>
+                    <div class="agent-card">
+                        <h3>Accessibility</h3>
+                        <p>WCAG 2.1 compliance</p>
+                    </div>
+                    <div class="agent-card">
+                        <h3>Data Validation</h3>
+                        <p>PII detection, schemas</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="section">
+                <h2>API Endpoints</h2>
+                <ul>
+                    <li><code>GET /api/agents</code> - List available agents</li>
+                    <li><code>POST /api/scan</code> - Trigger new scan</li>
+                    <li><code>GET /api/scan/{scan_id}</code> - Check scan status</li>
+                    <li><code>GET /api/reports</code> - List reports</li>
+                    <li><code>GET /api/reports/{filename}</code> - View report</li>
+                </ul>
+            </div>
+
+            <div class="section">
+                <h2>Quick Start</h2>
+                <pre><code># Trigger scan
+curl -X POST http://localhost:8000/api/scan \\
+  -H "Content-Type: application/json" \\
+  -d '{"target_url": "https://example.com", "agents": ["security"]}'
+
+# View reports
+curl http://localhost:8000/api/reports</code></pre>
+            </div>
+        </div>
+    </body>
+    </html>
+    """
+    return HTMLResponse(content=html)
+
+
+@app.get("/api/agents")
+async def list_agents():
+    """List available agents."""
+    agents = [
+        {
+            "name": "security",
+            "description": "Security headers, TLS, cookies, vulnerabilities",
+        },
+        {
+            "name": "performance",
+            "description": "Core Web Vitals, LCP, FCP, TTFB, page load time",
+        },
+        {
+            "name": "accessibility",
+            "description": "WCAG 2.1 compliance, alt text, ARIA",
+        },
+        {
+            "name": "data_validation",
+            "description": "PII detection, schema validation, data quality",
+        },
+        {
+            "name": "api_contract",
+            "description": "OpenAPI/Swagger validation, schema checks",
+        },
+    ]
+    return {"agents": agents}
+
+
+@app.post("/api/scan", response_model=ScanResponse)
+async def trigger_scan(request: ScanRequest, background_tasks: BackgroundTasks):
+    """Trigger a new scan in the background."""
+    import uuid
+
+    scan_id = str(uuid.uuid4())
+
+    # Validate agents
+    invalid = [a for a in request.agents if a not in AGENT_REGISTRY]
+    if invalid:
+        raise HTTPException(
+            status_code=400, detail=f"Invalid agents: {', '.join(invalid)}"
+        )
+
+    # Start scan in background
+    scan_status[scan_id] = {"status": "running", "progress": 0}
+    background_tasks.add_task(_run_scan, scan_id, request)
+
+    return ScanResponse(
+        scan_id=scan_id,
+        status="started",
+        message=f"Scan started with agents: {', '.join(request.agents)}",
+    )
+
+
+@app.get("/api/scan/{scan_id}")
+async def get_scan_status(scan_id: str):
+    """Get status of a running scan."""
+    if scan_id not in scan_status:
+        raise HTTPException(status_code=404, detail="Scan not found")
+
+    return scan_status[scan_id]
+
+
+@app.get("/api/reports")
+async def list_reports():
+    """List available reports."""
+    reports_dir = Path("./reports")
+    if not reports_dir.exists():
+        return {"reports": []}
+
+    reports = []
+    for file in reports_dir.glob("*"):
+        if file.is_file():
+            reports.append(
+                {
+                    "filename": file.name,
+                    "size": file.stat().st_size,
+                    "modified": file.stat().st_mtime,
+                }
+            )
+
+    return {"reports": reports}
+
+
+@app.get("/api/reports/{filename}")
+async def get_report(filename: str):
+    """Get a specific report."""
+    report_path = Path("./reports") / filename
+
+    if not report_path.exists() or not report_path.is_file():
+        raise HTTPException(status_code=404, detail="Report not found")
+
+    # Serve HTML reports directly
+    if filename.endswith(".html"):
+        return FileResponse(report_path, media_type="text/html")
+
+    # Serve JSON reports
+    if filename.endswith(".json"):
+        return FileResponse(report_path, media_type="application/json")
+
+    return FileResponse(report_path)
+
+
+async def _run_scan(scan_id: str, request: ScanRequest):
+    """Run scan in background (simplified version)."""
+    try:
+        config = HornsConfig()
+        target_config = config.get_target_config(request.target_url)
+        browser_config = config.get_browser_config()
+
+        reports = []
+
+        for i, agent_name in enumerate(request.agents):
+            scan_status[scan_id] = {
+                "status": "running",
+                "progress": int((i / len(request.agents)) * 100),
+                "current_agent": agent_name,
+            }
+
+            agent_class = AGENT_REGISTRY[agent_name]
+
+            # Instantiate and run agent
+            if agent_name in ["security", "accessibility", "performance"]:
+                agent = agent_class(
+                    target_url=request.target_url,
+                    target_config=target_config,
+                    browser_config=browser_config,
+                )
+            else:
+                agent = agent_class(
+                    target_url=request.target_url, target_config=target_config
+                )
+
+            report = await agent.execute()
+            reports.append(report)
+
+        # Generate report
+        reporter = Reporter()
+        report_path = reporter.generate(
+            reports, format=request.format, filename=f"scan-{scan_id}"
+        )
+
+        scan_status[scan_id] = {
+            "status": "completed",
+            "progress": 100,
+            "report_path": str(report_path),
+        }
+
+    except Exception as e:
+        scan_status[scan_id] = {"status": "failed", "error": str(e)}
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(app, host="0.0.0.0", port=8000)

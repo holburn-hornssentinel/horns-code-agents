@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Horns Agent Framework Report</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 40px;
+            text-align: center;
+        }
+        header h1 { font-size: 2.5rem; margin-bottom: 10px; }
+        .summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            padding: 30px;
+            background: #f9f9f9;
+        }
+        .summary-card {
+            background: white;
+            padding: 20px;
+            border-radius: 6px;
+            text-align: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .summary-card h3 {
+            font-size: 0.9rem;
+            color: #666;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+        }
+        .summary-card .value { font-size: 2.5rem; font-weight: bold; }
+        .summary-card.passed .value { color: #10b981; }
+        .summary-card.failed .value { color: #ef4444; }
+        .agent-reports { padding: 30px; }
+        .agent-report { margin-bottom: 40px; border: 1px solid #e0e0e0; border-radius: 6px; }
+        .agent-header { background: #667eea; color: white; padding: 20px; }
+        .agent-header h2 { font-size: 1.5rem; }
+        .test-results { padding: 20px; }
+        .test-result {
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 4px;
+            border-left: 4px solid;
+        }
+        .test-result.pass { background: #f0fdf4; border-color: #10b981; }
+        .test-result.fail { background: #fef2f2; border-color: #ef4444; }
+        .test-result.skip { background: #fffbeb; border-color: #f59e0b; }
+        .test-name { font-weight: 600; display: flex; gap: 8px; }
+        .test-details { font-size: 0.9rem; color: #666; margin-top: 5px; }
+        .remediation {
+            margin-top: 12px;
+            padding: 12px;
+            background: rgba(0,0,0,0.02);
+            border-radius: 4px;
+            border-left: 3px solid #3b82f6;
+        }
+        .remediation-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+            font-weight: 600;
+        }
+        .severity-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        .severity-critical { background: #dc2626; color: white; }
+        .severity-high { background: #ea580c; color: white; }
+        .severity-medium { background: #f59e0b; color: white; }
+        .severity-low { background: #10b981; color: white; }
+        .severity-info { background: #6b7280; color: white; }
+        .effort-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            background: #e5e7eb;
+            color: #374151;
+        }
+        .fix-snippet {
+            margin-top: 8px;
+            padding: 10px;
+            background: #1e293b;
+            color: #e2e8f0;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.85rem;
+            overflow-x: auto;
+            white-space: pre-wrap;
+        }
+        .remediation-refs {
+            margin-top: 8px;
+            font-size: 0.85rem;
+        }
+        .remediation-refs a {
+            color: #3b82f6;
+            text-decoration: none;
+        }
+        .remediation-refs a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🦌 Horns Agent Framework</h1>
+            <p>Comprehensive Testing & DevOps Report</p>
+        </header>
+        <div class="summary">
+            <div class="summary-card"><h3>Total</h3><div class="value">{{ summary.total }}</div></div>
+            <div class="summary-card passed"><h3>Passed</h3><div class="value">{{ summary.passed }}</div></div>
+            <div class="summary-card failed"><h3>Failed</h3><div class="value">{{ summary.failed }}</div></div>
+        </div>
+        <div class="agent-reports">
+            {% for report in reports %}
+            <div class="agent-report">
+                <div class="agent-header">
+                    <h2>{{ report.agent_name | title }} Agent</h2>
+                    <div>{{ report.target_url }}</div>
+                </div>
+                <div class="test-results">
+                    {% for result in report.test_results %}
+                    <div class="test-result {{ verdict_class(result.verdict) }}">
+                        <div class="test-name">
+                            <span>{{ verdict_icon(result.verdict) }}</span>
+                            <span>{{ result.name }}</span>
+                        </div>
+                        {% if result.details %}<div class="test-details">{{ result.details }}</div>{% endif %}
+
+                        {% if result.remediation %}
+                        <div class="remediation">
+                            <div class="remediation-header">
+                                <span>💡 Remediation</span>
+                                <span class="severity-badge severity-{{ result.remediation.severity }}">
+                                    {{ result.remediation.severity }}
+                                </span>
+                                <span class="effort-badge">Effort: {{ result.remediation.effort }}</span>
+                                {% if result.remediation.is_auto_fixable %}
+                                <span class="effort-badge" style="background: #10b981; color: white;">Auto-fixable</span>
+                                {% endif %}
+                            </div>
+                            <div>{{ result.remediation.description }}</div>
+
+                            {% if result.remediation.cwe_id or result.remediation.owasp_ref %}
+                            <div style="margin-top: 6px; font-size: 0.85rem; color: #666;">
+                                {% if result.remediation.cwe_id %}<strong>CWE:</strong> {{ result.remediation.cwe_id }}{% endif %}
+                                {% if result.remediation.owasp_ref %}{% if result.remediation.cwe_id %} | {% endif %}<strong>OWASP:</strong> {{ result.remediation.owasp_ref }}{% endif %}
+                            </div>
+                            {% endif %}
+
+                            {% if result.remediation.fix_snippet %}
+                            <div class="fix-snippet">{{ result.remediation.fix_snippet }}</div>
+                            {% endif %}
+
+                            {% if result.remediation.references %}
+                            <div class="remediation-refs">
+                                <strong>References:</strong>
+                                <ul style="margin-left: 20px; margin-top: 4px;">
+                                {% for ref in result.remediation.references %}
+                                    <li><a href="{{ ref }}" target="_blank">{{ ref }}</a></li>
+                                {% endfor %}
+                                </ul>
+                            </div>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</body>
+</html>

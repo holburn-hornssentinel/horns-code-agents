@@ -1,0 +1,22 @@
+FROM node:20-alpine
+
+WORKDIR /app
+
+# Copy package files
+COPY package.json package-lock.json ./
+
+# Install all dependencies (including dev)
+RUN npm ci
+
+# Copy source code
+COPY . .
+
+# Expose dev port
+EXPOSE 4848
+
+ENV NODE_ENV=development
+ENV PORT=4848
+ENV HOSTNAME="0.0.0.0"
+
+# Start dev server with hot reload
+CMD ["npm", "run", "dev", "--", "-p", "4848", "-H", "0.0.0.0"]

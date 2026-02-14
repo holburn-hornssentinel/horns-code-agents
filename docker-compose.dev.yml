@@ -1,0 +1,34 @@
+version: '3.9'
+
+services:
+  agents-api:
+    build:
+      target: dev
+    volumes:
+      - ./services/agents-api/horns_agents:/app/horns_agents
+      - ./services/agents-api/tests:/app/tests
+      - ./services/agents-api/templates:/app/templates
+    command: python -m uvicorn horns_agents.web.app:app --host 0.0.0.0 --port 9476 --reload
+    stdin_open: true
+    tty: true
+
+  dashboard:
+    build:
+      context: ./services/dashboard
+      dockerfile: Dockerfile.dev
+    environment:
+      - NODE_ENV=development
+      - HORNS_API_URL=http://agents-api:9476
+      - PORT=4848
+    ports:
+      - "4848:4848"
+    volumes:
+      - ./services/dashboard/app:/app/app
+      - ./services/dashboard/components:/app/components
+      - ./services/dashboard/lib:/app/lib
+      - ./services/dashboard/stores:/app/stores
+      - ./services/dashboard/types:/app/types
+      - ./services/dashboard/data:/app/data
+      - /app/node_modules
+      - /app/.next
+    command: npm run dev -- -p 4848

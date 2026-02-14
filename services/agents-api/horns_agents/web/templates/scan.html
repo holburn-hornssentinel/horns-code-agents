@@ -1,0 +1,422 @@
+{% extends "base.html" %}
+
+{% block title %}New Scan - Horns Agent Framework{% endblock %}
+
+{% block content %}
+<div class="space-y-8" x-data="scanManager()" x-init="init()">
+    <!-- Header -->
+    <div>
+        <h1 class="text-4xl font-bold">New Scan</h1>
+        <p class="text-base-content/70 mt-2">Configure and run comprehensive tests against your target</p>
+    </div>
+
+    <!-- Scan Configuration Form -->
+    <div class="card bg-base-200 shadow-xl border border-base-300" x-show="!scanning">
+        <div class="card-body">
+            <h2 class="card-title">Configuration</h2>
+            <form @submit.prevent="startScan()" class="space-y-6">
+                <!-- Target Type Toggle -->
+                <div class="form-control">
+                    <label class="label">
+                        <span class="label-text font-semibold">Target Type</span>
+                    </label>
+                    <div class="tabs tabs-boxed w-fit">
+                        <a class="tab" :class="{ 'tab-active': targetType === 'url' }" @click="targetType = 'url'">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
+                            </svg>
+                            URL (Web App)
+                        </a>
+                        <a class="tab" :class="{ 'tab-active': targetType === 'path' }" @click="targetType = 'path'">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                            </svg>
+                            Path (Source Code)
+                        </a>
+                    </div>
+                </div>
+
+                <!-- URL Input (shown when targetType === 'url') -->
+                <div class="form-control" x-show="targetType === 'url'">
+                    <label class="label">
+                        <span class="label-text font-semibold">Target URL</span>
+                    </label>
+                    <input type="url" x-model="targetUrl" placeholder="https://example.com" class="input input-bordered w-full" :required="targetType === 'url'" />
+                    <label class="label">
+                        <span class="label-text-alt">Enter the web application URL to scan</span>
+                    </label>
+                </div>
+
+                <!-- Path Input (shown when targetType === 'path') -->
+                <div class="form-control" x-show="targetType === 'path'">
+                    <label class="label">
+                        <span class="label-text font-semibold">Target Path</span>
+                    </label>
+                    <input type="text" x-model="targetPath" placeholder="/path/to/source/code" class="input input-bordered w-full" :required="targetType === 'path'" />
+                    <label class="label">
+                        <span class="label-text-alt">Enter the local filesystem path to scan (server-side path)</span>
+                    </label>
+                </div>
+
+                <div class="form-control">
+                    <label class="label">
+                        <span class="label-text font-semibold">Select Agents (<span x-text="selectedAgents.length"></span> selected)</span>
+                        <span class="label-text-alt">
+                            <button type="button" @click="selectedAgents = availableAgents.map(a => a.name)" class="link link-primary text-xs">Select All</button>
+                            <span class="mx-1">•</span>
+                            <button type="button" @click="selectedAgents = []" class="link link-primary text-xs">Clear All</button>
+                        </span>
+                    </label>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+                        <template x-for="agent in availableAgents" :key="agent.name">
+                            <label class="label cursor-pointer justify-start gap-2 bg-base-300 p-3 rounded-lg hover:bg-base-100 transition">
+                                <input type="checkbox" x-model="selectedAgents" :value="agent.name" class="checkbox checkbox-primary checkbox-sm" />
+                                <div class="flex-1">
+                                    <div class="flex items-center gap-2">
+                                        <span class="label-text font-semibold" x-text="agent.label"></span>
+                                        <span class="badge badge-xs" :class="{
+                                            'badge-primary': agent.tier === 1,
+                                            'badge-secondary': agent.tier === 2,
+                                            'badge-accent': agent.tier === 3,
+                                            'badge-info': agent.tier === 4
+                                        }" x-text="'T' + agent.tier"></span>
+                                    </div>
+                                    <p class="text-xs text-base-content/60 mt-1" x-text="agent.description"></p>
+                                </div>
+                            </label>
+                        </template>
+                    </div>
+                </div>
+
+                <div class="form-control">
+                    <label class="label">
+                        <span class="label-text font-semibold">Output Format</span>
+                    </label>
+                    <select x-model="outputFormat" class="select select-bordered w-full max-w-xs">
+                        <option value="json">JSON</option>
+                        <option value="html" selected>HTML</option>
+                        <option value="markdown">Markdown</option>
+                    </select>
+                </div>
+
+                <div class="card-actions justify-end">
+                    <button type="submit" class="btn btn-primary btn-lg">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                        </svg>
+                        Start Scan
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Live Scan Progress -->
+    <div class="card bg-base-200 shadow-xl border border-base-300" x-show="scanning" x-cloak>
+        <div class="card-body">
+            <div class="flex justify-between items-center">
+                <h2 class="card-title">Scan in Progress</h2>
+                <button @click="stopScan()" class="btn btn-sm btn-error" x-show="!scanComplete">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                    Stop Watching
+                </button>
+            </div>
+
+            <!-- Overall Progress Bar -->
+            <div class="space-y-2">
+                <div class="flex justify-between text-sm">
+                    <span x-text="`${completedAgents} / ${selectedAgents.length} agents completed`"></span>
+                    <span x-text="`${selectedAgents.length > 0 ? Math.round((completedAgents / selectedAgents.length) * 100) : 0}%`"></span>
+                </div>
+                <progress class="progress progress-primary w-full" :value="completedAgents" :max="selectedAgents.length"></progress>
+            </div>
+
+            <!-- Agent Status Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">
+                <template x-for="agent in selectedAgents" :key="agent">
+                    <div class="card bg-base-300 shadow transition-all duration-300" :class="{
+                        'ring-2 ring-warning': agentStatus[agent] === 'running',
+                        'ring-2 ring-success': agentStatus[agent] === 'completed',
+                        'ring-2 ring-error': agentStatus[agent] === 'failed'
+                    }">
+                        <div class="card-body p-4">
+                            <div class="flex items-center justify-between">
+                                <h3 class="font-semibold" x-text="getAgentLabel(agent)"></h3>
+                                <div class="badge" :class="{
+                                    'badge-ghost': agentStatus[agent] === 'pending',
+                                    'badge-warning': agentStatus[agent] === 'running',
+                                    'badge-success': agentStatus[agent] === 'completed',
+                                    'badge-error': agentStatus[agent] === 'failed'
+                                }">
+                                    <span x-show="agentStatus[agent] === 'pending'">Pending</span>
+                                    <span x-show="agentStatus[agent] === 'running'" class="loading loading-spinner loading-xs mr-1"></span>
+                                    <span x-show="agentStatus[agent] === 'running'">Running</span>
+                                    <span x-show="agentStatus[agent] === 'completed'">✓ Completed</span>
+                                    <span x-show="agentStatus[agent] === 'failed'">✗ Failed</span>
+                                </div>
+                            </div>
+                            <p class="text-sm text-base-content/70 mt-2" x-text="agentMessages[agent]"></p>
+                        </div>
+                    </div>
+                </template>
+            </div>
+
+            <!-- Scan Complete -->
+            <div x-show="scanComplete && !scanError" class="alert alert-success mt-6">
+                <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <div>
+                    <h3 class="font-bold">Scan Complete!</h3>
+                    <div class="text-xs">Report generated successfully</div>
+                </div>
+                <a :href="reportUrl" class="btn btn-sm btn-success">View Report</a>
+            </div>
+
+            <!-- Scan Error -->
+            <div x-show="scanComplete && scanError" class="alert alert-error mt-6">
+                <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <div>
+                    <h3 class="font-bold">Scan Failed</h3>
+                    <div class="text-xs" x-text="scanError"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+function scanManager() {
+    return {
+        targetType: 'url',
+        targetUrl: '',
+        targetPath: '',
+        outputFormat: 'html',
+        availableAgents: [],
+        selectedAgents: [],
+        scanning: false,
+        scanComplete: false,
+        scanError: null,
+        completedAgents: 0,
+        agentStatus: {},
+        agentMessages: {},
+        scanId: null,
+        reportUrl: null,
+        eventSource: null,
+        sseRetries: 0,
+        maxRetries: 3,
+
+        async init() {
+            // Load available agents from API
+            try {
+                const response = await fetch('/api/agents');
+                const data = await response.json();
+                this.availableAgents = data.agents.map(agent => ({
+                    name: agent.name,
+                    label: agent.name.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '),
+                    tier: agent.tier,
+                    description: agent.description
+                }));
+                // Default selection: Tier 1 agents
+                this.selectedAgents = this.availableAgents
+                    .filter(a => a.tier === 1)
+                    .map(a => a.name);
+            } catch (error) {
+                console.error('Failed to load agents:', error);
+            }
+
+            // Check if there's a scanId in URL parameters (from Quick Scan redirect)
+            const urlParams = new URLSearchParams(window.location.search);
+            const existingScanId = urlParams.get('scanId');
+            if (existingScanId) {
+                // Save state before modifying (S3: protect from corruption)
+                const savedSelectedAgents = [...this.selectedAgents];
+                const savedTargetUrl = this.targetUrl;
+
+                // Connect to existing scan
+                this.scanning = true;
+                this.scanId = existingScanId;
+
+                // Fetch scan data to get target URL and agents
+                try {
+                    const scanResponse = await fetch(`/api/scan/${existingScanId}`);
+
+                    // S1: Check response.ok before parsing
+                    if (!scanResponse.ok) {
+                        throw new Error(`Scan not found (HTTP ${scanResponse.status})`);
+                    }
+
+                    const scanData = await scanResponse.json();
+                    this.targetUrl = scanData.target_url;
+                    // S3: Default to empty array if undefined
+                    this.selectedAgents = scanData.agents || [];
+
+                    // Initialize agent statuses
+                    this.selectedAgents.forEach(agent => {
+                        this.agentStatus[agent] = scanData.agent_statuses?.[agent] || 'pending';
+                        this.agentMessages[agent] = 'Waiting to start...';
+                    });
+
+                    // Connect to SSE stream
+                    this.connectToScan();
+                } catch (error) {
+                    console.error('Failed to connect to existing scan:', error);
+                    // S3: Restore saved state on failure
+                    this.selectedAgents = savedSelectedAgents;
+                    this.targetUrl = savedTargetUrl;
+                    this.scanId = null;
+                    this.scanning = false;
+                }
+            }
+        },
+
+        connectToScan() {
+            // Connect to SSE for live updates
+            this.eventSource = new EventSource(`/api/scan/${this.scanId}/stream`);
+
+            this.eventSource.addEventListener('progress', (e) => {
+                const data = JSON.parse(e.data);
+
+                // Update agent statuses from scan data
+                if (data.agent_statuses) {
+                    Object.entries(data.agent_statuses).forEach(([agent, status]) => {
+                        this.agentStatus[agent] = status;
+
+                        // Update message based on status
+                        if (status === 'pending') {
+                            this.agentMessages[agent] = 'Waiting to start...';
+                        } else if (status === 'running') {
+                            this.agentMessages[agent] = 'Running tests...';
+                        } else if (status === 'completed') {
+                            this.agentMessages[agent] = 'All tests complete';
+                        } else if (status === 'failed') {
+                            this.agentMessages[agent] = 'Error during execution';
+                        }
+                    });
+                }
+
+                // Update completed count
+                this.completedAgents = Object.values(data.agent_statuses || {})
+                    .filter(s => s === 'completed' || s === 'failed').length;
+            });
+
+            this.eventSource.addEventListener('scan_done', (e) => {
+                const data = JSON.parse(e.data);
+                this.scanComplete = true;
+                this.reportUrl = data.report_url;
+                if (data.error) {
+                    this.scanError = data.error;
+                }
+                this.eventSource.close();
+                this.sseRetries = 0; // Reset retry counter
+            });
+
+            this.eventSource.addEventListener('scan_error', (e) => {
+                const data = JSON.parse(e.data);
+                this.scanComplete = true;
+                this.scanError = data.error;
+                this.eventSource.close();
+            });
+
+            this.eventSource.onerror = (e) => {
+                this.sseRetries++;
+                console.error(`SSE connection error (attempt ${this.sseRetries}/${this.maxRetries})`);
+
+                if (this.sseRetries >= this.maxRetries) {
+                    console.error('Max SSE retries reached, giving up');
+                    this.eventSource.close();
+                    this.scanComplete = true;
+                    this.scanError = 'Connection lost. Scan may still be running. Please check the reports page.';
+                } else {
+                    // EventSource will automatically retry, but close if we hit max
+                    if (this.eventSource.readyState === EventSource.CLOSED) {
+                        this.eventSource.close();
+                    }
+                }
+            };
+        },
+
+        async startScan() {
+            // Validate inputs
+            if (this.targetType === 'url' && !this.targetUrl) {
+                alert('Please enter a target URL');
+                return;
+            }
+            if (this.targetType === 'path' && !this.targetPath) {
+                alert('Please enter a target path');
+                return;
+            }
+            if (this.selectedAgents.length === 0) {
+                alert('Please select at least one agent');
+                return;
+            }
+
+            this.scanning = true;
+            this.scanComplete = false;
+            this.completedAgents = 0;
+
+            // Initialize agent statuses
+            this.selectedAgents.forEach(agent => {
+                this.agentStatus[agent] = 'pending';
+                this.agentMessages[agent] = 'Waiting to start...';
+            });
+
+            try {
+                // Build request body based on target type
+                const requestBody = {
+                    agents: this.selectedAgents,
+                    format: this.outputFormat
+                };
+
+                if (this.targetType === 'url') {
+                    requestBody.target_url = this.targetUrl;
+                } else {
+                    requestBody.target_path = this.targetPath;
+                }
+
+                // Start scan
+                const response = await fetch('/api/scan', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(requestBody)
+                });
+
+                // S1: Check response.ok before parsing
+                if (!response.ok) {
+                    const errorData = await response.json().catch(() => ({}));
+                    throw new Error(errorData.detail || `Server error (HTTP ${response.status})`);
+                }
+
+                const data = await response.json();
+                this.scanId = data.scan_id;
+
+                // Connect to SSE for live updates
+                this.connectToScan();
+
+            } catch (error) {
+                console.error('Scan error:', error);
+                alert('Failed to start scan: ' + error.message);
+                this.scanning = false;
+            }
+        },
+
+        getAgentLabel(agentName) {
+            const agent = this.availableAgents.find(a => a.name === agentName);
+            return agent ? agent.label : agentName;
+        },
+
+        stopScan() {
+            if (this.eventSource) {
+                this.eventSource.close();
+                this.scanComplete = true;
+                this.scanError = 'Scan monitoring stopped by user. Check the reports page for results.';
+            }
+        }
+    }
+}
+</script>
+{% endblock %}

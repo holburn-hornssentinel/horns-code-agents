@@ -1,0 +1,112 @@
+{
+  "id": "data-analytics",
+  "name": "Advanced Data Analytics Pipeline",
+  "description": "Comprehensive data analytics workflow with parallel statistical and ML analysis streams",
+  "category": "analytics",
+  "difficulty": "advanced",
+  "tags": ["analytics", "data-science", "ml", "statistics"],
+  "securityScore": 75,
+  "isBuiltIn": true,
+  "metadata": {
+    "author": "Horns Sentinel",
+    "version": "1.0.0",
+    "createdAt": "2026-02-10",
+    "estimatedCost": "$0.30-0.70",
+    "requiredProviders": ["claude", "gemini"]
+  },
+  "nodes": [
+    {
+      "id": "start-1",
+      "type": "custom",
+      "position": { "x": 100, "y": 100 },
+      "data": {
+        "label": "Start",
+        "type": "start"
+      }
+    },
+    {
+      "id": "researcher-1",
+      "type": "custom",
+      "position": { "x": 100, "y": 220 },
+      "data": {
+        "label": "Data Collection",
+        "type": "agent",
+        "prompt": "Collect data from multiple sources including databases, APIs, and file systems. Perform initial data quality assessment and identify missing or anomalous values.",
+        "model": "claude-3-5-sonnet-20241022"
+      }
+    },
+    {
+      "id": "executor-1",
+      "type": "custom",
+      "position": { "x": 100, "y": 340 },
+      "data": {
+        "label": "Transform Data",
+        "type": "agent",
+        "prompt": "Clean, normalize, and transform data. Handle missing values, encode categorical variables, scale numerical features, and engineer relevant features for analysis.",
+        "model": "claude-3-5-haiku-20241022"
+      }
+    },
+    {
+      "id": "parallel-1",
+      "type": "custom",
+      "position": { "x": 100, "y": 460 },
+      "data": {
+        "label": "Parallel Analysis",
+        "type": "parallel",
+        "prompt": "parallel: statistical & ml"
+      }
+    },
+    {
+      "id": "executor-2",
+      "type": "custom",
+      "position": { "x": -50, "y": 580 },
+      "data": {
+        "label": "Statistical Analysis",
+        "type": "agent",
+        "prompt": "Perform statistical analysis including descriptive statistics, hypothesis testing, correlation analysis, and significance testing to identify patterns and relationships.",
+        "model": "gemini-2.0-flash-exp"
+      }
+    },
+    {
+      "id": "executor-3",
+      "type": "custom",
+      "position": { "x": 250, "y": 580 },
+      "data": {
+        "label": "ML Analysis",
+        "type": "agent",
+        "prompt": "Apply machine learning techniques including clustering, classification, regression, and anomaly detection. Train models, evaluate performance, and select best algorithms.",
+        "model": "claude-3-5-sonnet-20241022"
+      }
+    },
+    {
+      "id": "coordinator-1",
+      "type": "custom",
+      "position": { "x": 100, "y": 700 },
+      "data": {
+        "label": "Generate Report",
+        "type": "agent",
+        "prompt": "Synthesize findings from statistical and ML analyses. Create comprehensive report with visualizations, key insights, actionable recommendations, and model interpretations.",
+        "model": "claude-3-5-sonnet-20241022"
+      }
+    },
+    {
+      "id": "end-1",
+      "type": "custom",
+      "position": { "x": 100, "y": 820 },
+      "data": {
+        "label": "End",
+        "type": "end"
+      }
+    }
+  ],
+  "edges": [
+    { "id": "e1-2", "source": "start-1", "target": "researcher-1" },
+    { "id": "e2-3", "source": "researcher-1", "target": "executor-1" },
+    { "id": "e3-4", "source": "executor-1", "target": "parallel-1" },
+    { "id": "e4-5", "source": "parallel-1", "target": "executor-2" },
+    { "id": "e4-6", "source": "parallel-1", "target": "executor-3" },
+    { "id": "e5-7", "source": "executor-2", "target": "coordinator-1" },
+    { "id": "e6-7", "source": "executor-3", "target": "coordinator-1" },
+    { "id": "e7-8", "source": "coordinator-1", "target": "end-1" }
+  ]
+}
